@@ -37,6 +37,7 @@ dependencies {
     implementation(project(":core-glass-shader"))
     implementation(project(":core-storage"))
     implementation(project(":feature-launcher"))
+    implementation(project(":feature-overlay"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

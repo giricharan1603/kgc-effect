@@ -13,6 +13,7 @@ import com.kgceffect.storage.ItemType
 import com.kgceffect.storage.LauncherSettings
 import com.kgceffect.storage.LayoutDatabase
 import com.kgceffect.storage.SettingsRepository
+import com.kgceffect.widgets.WidgetKind
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +51,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     ) { settings, all, items, hidden, loaded ->
         val byKey = all.associateBy { "${it.key}#${it.userSerial}" }
         fun cell(i: HomeItemEntity): HomeCell? = when (i.type) {
-            ItemType.FOLDER -> HomeCell(i, null)
+            ItemType.FOLDER, ItemType.WIDGET -> HomeCell(i, null)
             else -> byKey["${i.packageName}/${i.className}#${i.userSerial}"]?.let { HomeCell(i, it) }
         }
         val hiddenKeys = hidden.map { "${it.packageName}/${it.className}" }.toSet()
@@ -97,9 +98,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             dao.upsert(a.toItem(Container.DOCK, page = 0, x = idx, y = 0))
         }
         val cols = ui.value.settings.gridColumns
-        val rest = all.filter { a -> dockPicks.none { it.key == a.key } }.take(cols * 3)
+        val rows = ui.value.settings.gridRows
+
+        // Top two rows of page 1: Clock + Battery glass widgets side by side.
+        val (clockW, clockH) = WidgetKind.defaultSpan(WidgetKind.CLOCK, cols)
+        val (batteryW, batteryH) = WidgetKind.defaultSpan(WidgetKind.BATTERY, cols)
+        dao.upsert(widgetItem(WidgetKind.CLOCK, page = 0, x = 0, y = 0, w = clockW, h = clockH))
+        dao.upsert(widgetItem(WidgetKind.BATTERY, page = 0, x = clockW, y = 0, w = batteryW, h = batteryH))
+
+        val appRows = (rows - 2).coerceAtLeast(1)
+        val rest = all.filter { a -> dockPicks.none { it.key == a.key } }.take(cols * appRows)
         rest.forEachIndexed { idx, a ->
-            dao.upsert(a.toItem(Container.HOME, page = 0, x = idx % cols, y = idx / cols + 1))
+            dao.upsert(a.toItem(Container.HOME, page = 0, x = idx % cols, y = idx / cols + 2))
         }
     }
 
@@ -120,19 +130,29 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     // ------------------------------------------------------------ Actions
 
-    fun pinToHome(app: AppInfo) = viewModelScope.launch {
+    private fun widgetItem(kind: String, page: Int, x: Int, y: Int, w: Int, h: Int) = HomeItemEntity(
+        container = Container.HOME, page = page, cellX = x, cellY = y,
+        type = ItemType.WIDGET, widgetKind = kind, title = WidgetKind.label(kind),
+        spanX = w, spanY = h,
+    )
+
+    private fun findSpot(spanX: Int, spanY: Int): CellRect? {
         val s = ui.value.settings
-        val occupied = ui.value.homeCells.map { Triple(it.item.page, it.item.cellX, it.item.cellY) }.toSet()
-        var page = 0
-        while (page < 20) {
-            for (y in 0 until s.gridRows) for (x in 0 until s.gridColumns) {
-                if (Triple(page, x, y) !in occupied) {
-                    dao.upsert(app.toItem(Container.HOME, page, x, y))
-                    return@launch
-                }
-            }
-            page++
+        val occupied = ui.value.homeCells.map {
+            CellRect(it.item.page, it.item.cellX, it.item.cellY, it.item.spanX, it.item.spanY)
         }
+        return GridPlacement.findFreeSpot(occupied, s.gridColumns, s.gridRows, spanX, spanY)
+    }
+
+    fun pinToHome(app: AppInfo) = viewModelScope.launch {
+        val spot = findSpot(1, 1) ?: return@launch
+        dao.upsert(app.toItem(Container.HOME, spot.page, spot.x, spot.y))
+    }
+
+    fun addWidget(kind: String) = viewModelScope.launch {
+        val (w, h) = WidgetKind.defaultSpan(kind, ui.value.settings.gridColumns)
+        val spot = findSpot(w, h) ?: return@launch
+        dao.upsert(widgetItem(kind, spot.page, spot.x, spot.y, spot.w, spot.h))
     }
 
     fun removeItem(item: HomeItemEntity) = viewModelScope.launch { dao.deleteWithChildren(item.id) }

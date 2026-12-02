@@ -37,6 +37,7 @@ import com.kgceffect.glass.GlassSurface
 import com.kgceffect.launcher.AppInfo
 import com.kgceffect.launcher.HomeCell
 import com.kgceffect.launcher.LauncherViewModel
+import com.kgceffect.widgets.WidgetKind
 import com.kgceffect.storage.IconStyle
 
 /** Folder on the grid: a small glass tile showing up to four mini icons. */
@@ -118,6 +119,7 @@ internal fun FolderPopup(
 internal sealed interface MenuTarget {
     data class OnApp(val app: AppInfo, val cell: HomeCell?) : MenuTarget
     data object OnHome : MenuTarget
+    data class OnWidget(val cell: HomeCell) : MenuTarget
 }
 
 private fun menuItems(
@@ -126,8 +128,14 @@ private fun menuItems(
     dismiss: () -> Unit,
     openGlassStudio: () -> Unit,
 ): List<Pair<String, () -> Unit>> = when (target) {
-    is MenuTarget.OnHome -> listOf(
-        "Glass Studio" to openGlassStudio,
+    is MenuTarget.OnHome -> buildList {
+        WidgetKind.all.forEach { kind ->
+            add("Add ${WidgetKind.label(kind)} widget" to { vm.addWidget(kind); dismiss() })
+        }
+        add("Glass Studio" to openGlassStudio)
+    }
+    is MenuTarget.OnWidget -> listOf(
+        "Remove widget" to { vm.removeItem(target.cell.item); dismiss() },
     )
     is MenuTarget.OnApp -> buildList {
         val app = target.app

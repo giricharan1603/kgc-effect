@@ -24,6 +24,9 @@ android {
 dependencies {
     api(project(":core-glass-shader"))
     api(project(":core-storage"))
+    implementation(project(":feature-widgets"))
+    implementation(project(":feature-controlcenter"))
+    implementation(project(":feature-notifications"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

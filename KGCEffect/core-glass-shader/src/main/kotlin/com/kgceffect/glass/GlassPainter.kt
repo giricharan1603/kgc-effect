@@ -77,6 +77,18 @@ internal class GlassPainter {
         drawBorder(c, s, 0.55f)
     }
 
+    // ------------------------------------------------------------- Overlay
+
+    /** Translucent dark glass for windows over other apps. Pairs with window blur-behind. */
+    fun drawOverlay(c: Canvas, s: GlassDrawSpec) {
+        rect.set(0f, 0f, s.width, s.height)
+        fillPaint.shader = null
+        val alpha = (0.50f + s.tintAlpha).coerceAtMost(0.80f)
+        fillPaint.color = withAlpha(0xFF14161B.toInt(), alpha)
+        c.drawRoundRect(rect, s.radius, s.radius, fillPaint)
+        drawBorder(c, s, 0.9f)
+    }
+
     // ------------------------------------------------------------- Frosted
 
     fun drawFrosted(c: Canvas, bd: GlassBackdrop, s: GlassDrawSpec) {

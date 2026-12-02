@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+          Notification access. Needed for (a) the glass Notification Center and (b) the Media
+          widget / Control Center media card. Inert until the user enables it in Android
+          settings, and removable there at any time. Notifications are held in RAM only and
+          are never logged, saved or sent anywhere (the app has no INTERNET permission).
+        -->
+        <service
+            android:name="com.kgceffect.notifications.KgcNotificationService"
+            android:exported="true"
+            android:label="@string/notification_access_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_channel_name">Floating panel</string>
+    <string name="overlay_notification_title">Floating panel is on</string>
+    <string name="overlay_notification_text">Swipe the edge handle to open. Tap to open KGC Effect.</string>
+    <string name="overlay_turn_off">Turn off</string>
+</resources>

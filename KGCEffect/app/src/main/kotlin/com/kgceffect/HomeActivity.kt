@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import com.kgceffect.glass.GlassWallpaper
 import com.kgceffect.launcher.LauncherViewModel
 import com.kgceffect.launcher.ui.HomeScreen
+import com.kgceffect.overlay.OverlayController
 import com.kgceffect.ui.GlassHost
 import com.kgceffect.ui.GlassStudioScreen
 import com.kgceffect.ui.OnboardingScreen
@@ -81,6 +82,13 @@ class HomeActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // If the user enabled the floating panel, make sure its service is running
+        // (e.g. after a reboot or an app update). Does nothing if it is off or not permitted.
+        OverlayController.ensureRunning(this)
     }
 
     override fun onNewIntent(intent: Intent) {

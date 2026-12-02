@@ -16,6 +16,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.kgceffect.glass.QualityTier
+import com.kgceffect.glass.TiltLight
 import com.kgceffect.glass.GlassBackdrop
 import com.kgceffect.glass.GlassBudget
 import com.kgceffect.glass.GlassEnvironment
@@ -60,6 +65,26 @@ fun GlassHost(
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
     }
 
+    // Tilt lighting: foreground only, and never in battery saver / reduced motion / low tiers.
+    val tilt = remember { TiltLight(context) }
+    val tiltWanted = glass.motionEnabled && !powerSave && !reduceMotion &&
+        glass.quality != QualityTier.BatterySaver && !glass.reduceTransparency
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, tiltWanted) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> if (tiltWanted) tilt.start()
+                Lifecycle.Event.ON_STOP -> tilt.stop()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            tilt.stop()
+        }
+    }
+
     val gate = remember { ShaderGate(context.getSharedPreferences("shader_gate", Context.MODE_PRIVATE)) }
     val budget = remember { GlassBudget(max = 8) }
 
@@ -74,6 +99,7 @@ fun GlassHost(
             shaderGate = gate,
             budget = budget,
             parallaxPx = { parallax.floatValue * maxPar },
+            lightDir = { tilt.direction },
         )
     }
 

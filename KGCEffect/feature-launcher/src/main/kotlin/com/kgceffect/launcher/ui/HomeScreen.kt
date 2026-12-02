@@ -57,7 +57,13 @@ import com.kgceffect.launcher.HomeCell
 import com.kgceffect.launcher.LauncherUi
 import com.kgceffect.launcher.LauncherViewModel
 import com.kgceffect.storage.ItemType
+import com.kgceffect.widgets.GlassWidget
+import com.kgceffect.controlcenter.ControlCenterContent
+import com.kgceffect.notifications.NotificationCenterPanel
 import kotlin.math.roundToInt
+
+/** The two pull-down glass panels. Right half swipe-down = Control, left half = Notifications. */
+private enum class CenterPanel { None, Control, Notifications }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -73,6 +79,9 @@ fun HomeScreen(
     var focusSearch by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<MenuTarget?>(null) }
     var openFolder by remember { mutableStateOf<HomeCell?>(null) }
+    var panel by remember { mutableStateOf(CenterPanel.None) }
+    var lastPanel by remember { mutableStateOf(CenterPanel.Control) }
+    LaunchedEffect(panel) { if (panel != CenterPanel.None) lastPanel = panel }
 
     val style = ui.settings.iconStyle
     val cols = ui.settings.gridColumns
@@ -94,14 +103,16 @@ fun HomeScreen(
             drawerOpen = false
             menu = null
             openFolder = null
+            panel = CenterPanel.None
             pager.animateScrollToPage(0)
         }
     }
 
-    BackHandler(enabled = menu != null || openFolder != null || drawerOpen) {
+    BackHandler(enabled = menu != null || openFolder != null || panel != CenterPanel.None || drawerOpen) {
         when {
             menu != null -> menu = null
             openFolder != null -> openFolder = null
+            panel != CenterPanel.None -> panel = CenterPanel.None
             else -> drawerOpen = false
         }
     }
@@ -122,9 +133,19 @@ fun HomeScreen(
                 .windowInsetsPadding(WindowInsets.systemBars)
                 .pointerInput(Unit) {
                     var total = 0f
+                    var startX = 0f
+                    var startY = 0f
                     detectVerticalDragGestures(
-                        onDragStart = { total = 0f },
-                        onDragEnd = { if (total < -90f) { focusSearch = false; drawerOpen = true } },
+                        onDragStart = { o -> total = 0f; startX = o.x; startY = o.y },
+                        onDragEnd = {
+                            when {
+                                total < -90f -> { focusSearch = false; drawerOpen = true }
+                                // Pull down from the top third: right half = Control Center,
+                                // left half = Notification Center. (The very top edge belongs to Android.)
+                                total > 90f && startY < size.height * 0.35f ->
+                                    panel = if (startX > size.width / 2f) CenterPanel.Control else CenterPanel.Notifications
+                            }
+                        },
                         onVerticalDrag = { _, dy -> total += dy },
                     )
                 }
@@ -135,6 +156,7 @@ fun HomeScreen(
                     page = page, ui = ui, vm = vm, cols = cols, rows = rows,
                     onFolder = { openFolder = it },
                     onAppMenu = { app, cell -> menu = MenuTarget.OnApp(app, cell) },
+                    onWidgetMenu = { cell -> menu = MenuTarget.OnWidget(cell) },
                 )
             }
             PageDots(count = pageCount, current = pager.currentPage)
@@ -212,6 +234,51 @@ fun HomeScreen(
             )
         }
 
+        // ---- Control Center / Notification Center (pull-down glass panels) ----
+        // Moved with offset, not graphicsLayer, so the glass keeps sampling the right spot.
+        val panelProgress by animateFloatAsState(
+            targetValue = if (panel != CenterPanel.None) 1f else 0f,
+            animationSpec = spring(dampingRatio = 0.85f, stiffness = 380f),
+            label = "centerPanel",
+        )
+        if (panelProgress > 0.001f) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.40f * panelProgress))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        panel = CenterPanel.None
+                    },
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars)
+                    .offset { IntOffset(0, (-(1f - panelProgress) * heightPx).roundToInt()) }
+                    .pointerInput(Unit) {
+                        // Swipe up on empty space to dismiss.
+                        var total = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { total = 0f },
+                            onDragEnd = { if (total < -80f) panel = CenterPanel.None },
+                            onVerticalDrag = { _, dy -> total += dy },
+                        )
+                    },
+            ) {
+                when (lastPanel) {
+                    CenterPanel.Notifications -> NotificationCenterPanel(
+                        onClose = { panel = CenterPanel.None },
+                        modifier = Modifier.fillMaxSize().padding(12.dp),
+                    )
+                    else -> ControlCenterContent(
+                        onOpenGlassStudio = { panel = CenterPanel.None; onOpenGlassStudio() },
+                        onClose = { panel = CenterPanel.None },
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
+                }
+            }
+        }
+
         // ---- Folder popup ----
         openFolder?.let { f ->
             FolderPopup(
@@ -244,6 +311,7 @@ private fun HomePage(
     rows: Int,
     onFolder: (HomeCell) -> Unit,
     onAppMenu: (AppInfo, HomeCell) -> Unit,
+    onWidgetMenu: (HomeCell) -> Unit,
 ) {
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp)) {
@@ -252,12 +320,21 @@ private fun HomePage(
         ui.homeCells.filter { it.item.page == page }.forEach { c ->
             val x = with(density) { (cellW * c.item.cellX).roundToPx() }
             val y = with(density) { (cellH * c.item.cellY).roundToPx() }
+            // Clamp spans so a widget never overflows if the grid was made smaller.
+            val spanW = c.item.spanX.coerceAtMost((cols - c.item.cellX).coerceAtLeast(1)).coerceAtLeast(1)
+            val spanH = c.item.spanY.coerceAtMost((rows - c.item.cellY).coerceAtLeast(1)).coerceAtLeast(1)
             Box(
-                Modifier.size(cellW, cellH).offset { IntOffset(x, y) },
+                Modifier.size(cellW * spanW, cellH * spanH).offset { IntOffset(x, y) },
                 contentAlignment = Alignment.Center,
             ) {
                 val app = c.app
-                if (c.item.type == ItemType.FOLDER) {
+                if (c.item.type == ItemType.WIDGET) {
+                    GlassWidget(
+                        kind = c.item.widgetKind.orEmpty(),
+                        onLongClick = { onWidgetMenu(c) },
+                        modifier = Modifier.fillMaxSize().padding(4.dp),
+                    )
+                } else if (c.item.type == ItemType.FOLDER) {
                     FolderTile(c, ui.folders[c.item.id].orEmpty(), vm, ui.settings.iconStyle) { onFolder(c) }
                 } else if (app != null) {
                     AppIcon(

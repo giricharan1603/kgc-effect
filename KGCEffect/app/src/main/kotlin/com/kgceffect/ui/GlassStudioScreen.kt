@@ -23,6 +23,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +40,7 @@ import com.kgceffect.glass.QualityTier
 import com.kgceffect.glass.ShaderGate
 import com.kgceffect.launcher.LauncherUi
 import com.kgceffect.launcher.LauncherViewModel
+import com.kgceffect.overlay.OverlayController
 import com.kgceffect.storage.IconStyle
 import kotlinx.coroutines.launch
 
@@ -128,7 +133,33 @@ fun GlassStudioScreen(
 
         Section("Accessibility") {
             ToggleRow("Reduce transparency", g.reduceTransparency) { v -> vm.updateGlass { it.copy(reduceTransparency = v) } }
-            ToggleRow("Motion effects (used by tilt lighting in a later update)", g.motionEnabled) { v -> vm.updateGlass { it.copy(motionEnabled = v) } }
+            ToggleRow("Tilt lighting (highlights follow how you hold the phone)", g.motionEnabled) { v -> vm.updateGlass { it.copy(motionEnabled = v) } }
+        }
+
+        Section("Control & notification centers") {
+            Text(
+                "On the home screen, pull down from the top-right for Control Center and from the top-left for Notifications. The very top edge still opens Android's own panel, which no app can replace.",
+                fontSize = 13.sp, color = LocalContentColor.current.copy(alpha = 0.75f),
+            )
+            var overlayOn by remember {
+                mutableStateOf(OverlayController.isEnabled(context) && OverlayController.canDraw(context))
+            }
+            ToggleRow("Floating panel over other apps", overlayOn) { want ->
+                if (!want) {
+                    OverlayController.setEnabled(context, false)
+                    overlayOn = false
+                } else if (OverlayController.canDraw(context)) {
+                    OverlayController.setEnabled(context, true)
+                    overlayOn = true
+                } else {
+                    // Android makes the user grant this on its own screen; turn it on again afterwards.
+                    context.startActivity(OverlayController.permissionIntent(context))
+                }
+            }
+            Text(
+                "Adds a small handle on the right edge of the screen. Swipe it inward to open the same panels over any app. Needs Android's \"Display over other apps\" permission: allow it, come back, and switch this on again. A notification stays visible while it runs, and you can turn it off here or from that notification.",
+                fontSize = 12.sp, color = LocalContentColor.current.copy(alpha = 0.7f),
+            )
         }
 
         Section("Home grid") {

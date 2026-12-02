@@ -6,14 +6,18 @@
       <GradleProjectSettings>
         <option name="testRunner" value="CHOOSE_PER_TEST" />
         <option name="externalProjectPath" value="$PROJECT_DIR$/KGCEffect" />
-        <option name="gradleJvm" value="#GRADLE_LOCAL_JAVA_HOME" />
+        <option name="gradleJvm" value="jbr-17" />
         <option name="modules">
           <set>
             <option value="$PROJECT_DIR$/KGCEffect" />
             <option value="$PROJECT_DIR$/KGCEffect/app" />
             <option value="$PROJECT_DIR$/KGCEffect/core-glass-shader" />
             <option value="$PROJECT_DIR$/KGCEffect/core-storage" />
+            <option value="$PROJECT_DIR$/KGCEffect/feature-controlcenter" />
             <option value="$PROJECT_DIR$/KGCEffect/feature-launcher" />
+            <option value="$PROJECT_DIR$/KGCEffect/feature-notifications" />
+            <option value="$PROJECT_DIR$/KGCEffect/feature-overlay" />
+            <option value="$PROJECT_DIR$/KGCEffect/feature-widgets" />
           </set>
         </option>
       </GradleProjectSettings>

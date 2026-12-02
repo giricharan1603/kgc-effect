@@ -47,6 +47,7 @@ fun GlassSurface(
     role: GlassRole = GlassRole.Panel,
     cornerRadius: Dp? = null,
     tintStrength: Float? = null,
+    tintColor: Int? = null,
     interactionSource: InteractionSource? = null,
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit,
@@ -74,6 +75,7 @@ fun GlassSurface(
         )
     }
     val tintAlpha = tintStrength ?: params.tintStrength
+    val tintArgb = tintColor ?: params.tintArgb
 
     val painter = remember { GlassPainter() }
     val scope = rememberCoroutineScope()
@@ -95,11 +97,11 @@ fun GlassSurface(
         val par = env?.parallaxPx?.invoke() ?: 0f
         val avg = bd.averageColor(pos.x + par, pos.y, pos.x + par + w, pos.y + h)
         val flat = decision.tier == GlassTier.Flat
-        val bg = if (flat) ContrastMath.blend(params.tintArgb, avg, 0.45f) else avg
+        val bg = if (flat) ContrastMath.blend(tintArgb, avg, 0.45f) else avg
         memo.flatFill = bg
         val r = ContrastMath.resolve(
             backdropAvg = bg,
-            tintArgb = params.tintArgb,
+            tintArgb = tintArgb,
             tintAlpha = if (flat) 0f else tintAlpha,
             previousInk = readability.inkArgb,
         )
@@ -144,7 +146,7 @@ fun GlassSurface(
                     refraction = params.refraction,
                     dispersion = if (decision.dispersion) 1f else 0f,
                     blurMix = params.blurStrength.coerceIn(0f, 1f),
-                    tintArgb = params.tintArgb,
+                    tintArgb = tintArgb,
                     tintAlpha = tintAlpha,
                     scrimArgb = r.scrimArgb,
                     scrimAlpha = r.scrimAlpha,
@@ -156,6 +158,7 @@ fun GlassSurface(
                 drawIntoCanvas { canvas ->
                     val nc = canvas.nativeCanvas
                     when {
+                        env?.overlayMode == true -> painter.drawOverlay(nc, spec)
                         bd == null || decision.tier == GlassTier.Flat -> painter.drawFlat(nc, spec)
                         decision.tier == GlassTier.Frosted -> painter.drawFrosted(nc, bd, spec)
                         else -> if (!painter.drawLiquid(nc, bd, spec)) {
@@ -177,7 +180,7 @@ fun GlassSurface(
     }
 
     // Re-evaluate readability when look settings or the backdrop change (not only on movement).
-    LaunchedEffect(env?.params, backdrop, decision.tier) {
+    LaunchedEffect(env?.params, backdrop, decision.tier, tintArgb, tintAlpha) {
         if (memo.w > 0) resample(windowPos, memo.w, memo.h)
     }
 
