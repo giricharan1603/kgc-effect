@@ -40,8 +40,8 @@ import com.kgceffect.notifications.NotificationCenterPanel
  * Notification Center used inside the launcher. Tapping outside the panel closes it.
  */
 @Composable
-internal fun OverlayPanel(env: GlassEnvironment, onClose: () -> Unit) {
-    var tab by remember { mutableIntStateOf(0) }
+internal fun OverlayPanel(env: GlassEnvironment, initialTab: Int, onClose: () -> Unit) {
+    var tab by remember { mutableIntStateOf(initialTab) }
     val noRipple = remember { MutableInteractionSource() }
 
     MaterialTheme(colorScheme = darkColorScheme()) {
@@ -61,8 +61,8 @@ internal fun OverlayPanel(env: GlassEnvironment, onClose: () -> Unit) {
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
                 ) {
                     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TabChip("Control Center", tab == 0, Modifier.weight(1f)) { tab = 0 }
                         TabChip("Notifications", tab == 1, Modifier.weight(1f)) { tab = 1 }
+                        TabChip("Control Center", tab == 0, Modifier.weight(1f)) { tab = 0 }
                     }
                     if (tab == 0) {
                         ControlCenterContent(onOpenGlassStudio = null, onClose = onClose)

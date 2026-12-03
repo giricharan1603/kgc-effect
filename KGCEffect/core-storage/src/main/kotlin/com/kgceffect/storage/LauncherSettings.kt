@@ -21,6 +21,8 @@ data class LauncherSettings(
     val iconStyle: IconStyle = IconStyle.GlassClear,
     val gridColumns: Int = 4,
     val gridRows: Int = 5,
+    /** Number of home pages the user has made (empty pages are kept until deleted). */
+    val homePages: Int = 1,
     val onboardingDone: Boolean = false,
 )
 
@@ -42,6 +44,7 @@ class SettingsRepository(private val context: Context) {
         val iconStyle = stringPreferencesKey("icon_style")
         val cols = intPreferencesKey("grid_cols")
         val rows = intPreferencesKey("grid_rows")
+        val pages = intPreferencesKey("home_pages")
         val onboarding = booleanPreferencesKey("onboarding_done")
     }
 
@@ -62,6 +65,7 @@ class SettingsRepository(private val context: Context) {
             prefs[K.iconStyle] = next.iconStyle.name
             prefs[K.cols] = next.gridColumns
             prefs[K.rows] = next.gridRows
+            prefs[K.pages] = next.homePages
             prefs[K.onboarding] = next.onboardingDone
         }
     }
@@ -85,6 +89,7 @@ class SettingsRepository(private val context: Context) {
             iconStyle = enumOr(this[K.iconStyle], d.iconStyle),
             gridColumns = (this[K.cols] ?: d.gridColumns).coerceIn(3, 6),
             gridRows = (this[K.rows] ?: d.gridRows).coerceIn(3, 7),
+            homePages = (this[K.pages] ?: d.homePages).coerceIn(1, 10),
             onboardingDone = this[K.onboarding] ?: false,
         )
     }

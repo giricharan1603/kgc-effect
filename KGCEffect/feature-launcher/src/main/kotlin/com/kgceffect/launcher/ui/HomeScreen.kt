@@ -6,9 +6,9 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -39,6 +40,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import kotlinx.coroutines.delay
+import com.kgceffect.launcher.DropResult
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +89,8 @@ fun HomeScreen(
     var focusSearch by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<MenuTarget?>(null) }
     var openFolder by remember { mutableStateOf<HomeCell?>(null) }
+    var drag by remember { mutableStateOf<DragUi?>(null) }
+    var resizeCell by remember { mutableStateOf<HomeCell?>(null) }
     var panel by remember { mutableStateOf(CenterPanel.None) }
     var lastPanel by remember { mutableStateOf(CenterPanel.Control) }
     LaunchedEffect(panel) { if (panel != CenterPanel.None) lastPanel = panel }
@@ -87,7 +99,7 @@ fun HomeScreen(
     val cols = ui.settings.gridColumns
     val rows = ui.settings.gridRows
 
-    val pageCount = (ui.homeCells.maxOfOrNull { it.item.page } ?: 0).plus(1).coerceAtLeast(1)
+    val pageCount = ui.pageCount
     val pager = rememberPagerState(pageCount = { pageCount })
 
     // Wallpaper parallax follows the pager. Written here, read only in draw scopes.
@@ -103,14 +115,17 @@ fun HomeScreen(
             drawerOpen = false
             menu = null
             openFolder = null
+            resizeCell = null
+            drag = null
             panel = CenterPanel.None
             pager.animateScrollToPage(0)
         }
     }
 
-    BackHandler(enabled = menu != null || openFolder != null || panel != CenterPanel.None || drawerOpen) {
+    BackHandler(enabled = menu != null || resizeCell != null || openFolder != null || panel != CenterPanel.None || drawerOpen) {
         when {
             menu != null -> menu = null
+            resizeCell != null -> resizeCell = null
             openFolder != null -> openFolder = null
             panel != CenterPanel.None -> panel = CenterPanel.None
             else -> drawerOpen = false
@@ -118,7 +133,79 @@ fun HomeScreen(
     }
 
     val density = LocalDensity.current
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    val haptic = LocalHapticFeedback.current
+
+    // Live layout facts for the drag-and-drop handler (refreshed every composition).
+    val geo = remember { HomeGeometry() }
+    geo.cols = cols
+    geo.rows = rows
+    geo.page = pager.currentPage
+    geo.pagePadPx = with(density) { 8.dp.toPx() }
+    geo.dockPadPx = with(density) { 8.dp.toPx() }
+    geo.dockIconPx = with(density) { 60.dp.toPx() }
+    geo.homeCells = ui.homeCells
+    geo.dockCells = ui.dockCells
+    geo.pagerBusy = pager.isScrollInProgress
+
+    val slopPx = with(density) { 14.dp.toPx() }
+    val edgePx = with(density) { 36.dp.toPx() }
+    val cb = remember { HomeDragCallbacks() }
+    cb.active = { menu == null && openFolder == null && resizeCell == null && panel == CenterPanel.None && !drawerOpen }
+    cb.hit = geo::hit
+    cb.onLift = { hit, pos ->
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        drag = DragUi(hit.cell, pointer = pos, start = pos, grab = pos - hit.topLeft, size = hit.size, fromDock = hit.fromDock)
+    }
+    cb.onEmptyLongPress = {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        val page = pager.currentPage
+        menu = MenuTarget.OnHome(page, ui.homeCells.none { it.item.page == page }, pageCount)
+    }
+    cb.onMove = { p ->
+        drag = drag?.let { d -> d.copy(pointer = p, moved = d.moved || (p - d.start).getDistance() > slopPx) }
+    }
+    cb.onCancel = { drag = null }
+    cb.onDrop = { p ->
+        val d = drag
+        drag = null
+        if (d != null) {
+            val fin = d.copy(pointer = p, moved = d.moved || (p - d.start).getDistance() > slopPx)
+            val item = d.cell.item
+            if (!fin.moved) {
+                // Held and let go without moving: show the menu for that item.
+                menu = when (item.type) {
+                    ItemType.WIDGET -> MenuTarget.OnWidget(d.cell)
+                    ItemType.FOLDER -> MenuTarget.OnFolder(d.cell)
+                    else -> d.cell.app?.let { MenuTarget.OnApp(it, d.cell) }
+                }
+            } else {
+                when (val r = geo.preview(fin).result) {
+                    is DropResult.Move -> vm.moveOnHome(item, r.page, r.x, r.y)
+                    is DropResult.MakeFolder -> vm.makeFolder(item, r.targetId)
+                    is DropResult.IntoFolder -> vm.intoFolder(item, r.folderId)
+                    is DropResult.ToDock -> vm.moveToDock(item, r.index)
+                    DropResult.Reject -> Unit
+                }
+            }
+        }
+    }
+
+    // Holding an item at the screen edge flips pages (and makes a new one past the last page).
+    val edge = drag?.let { geo.edgeOf(it.pointer, edgePx) } ?: 0
+    LaunchedEffect(edge, pager.currentPage, drag != null) {
+        if (edge == 0 || drag == null) return@LaunchedEffect
+        delay(650)
+        if (drag == null) return@LaunchedEffect
+        val cur = pager.currentPage
+        if (edge < 0) {
+            if (cur > 0) pager.animateScrollToPage(cur - 1)
+        } else {
+            if (cur >= pageCount - 1) { vm.addPage(); delay(350) }
+            pager.animateScrollToPage(cur + 1)
+        }
+    }
+
+    BoxWithConstraints(modifier.fillMaxSize().homeLongPressDrag(cb)) {
         val heightPx = with(density) { maxHeight.toPx() }
         val progress by animateFloatAsState(
             targetValue = if (drawerOpen) 1f else 0f,
@@ -149,17 +236,18 @@ fun HomeScreen(
                         onVerticalDrag = { _, dy -> total += dy },
                     )
                 }
-                .pointerInput(Unit) { detectTapGestures(onLongPress = { menu = MenuTarget.OnHome }) },
         ) {
-            HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth()) { page ->
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { geo.pager = it.boundsInRoot() },
+            ) { page ->
                 HomePage(
                     page = page, ui = ui, vm = vm, cols = cols, rows = rows,
+                    hiddenId = drag?.cell?.item?.id,
                     onFolder = { openFolder = it },
-                    onAppMenu = { app, cell -> menu = MenuTarget.OnApp(app, cell) },
-                    onWidgetMenu = { cell -> menu = MenuTarget.OnWidget(cell) },
                 )
             }
-            PageDots(count = pageCount, current = pager.currentPage)
+            PageDots(count = pageCount, current = pager.currentPage, onAdd = { vm.addPage() })
 
             // Search pill
             val pillInteraction = remember { MutableInteractionSource() }
@@ -188,7 +276,8 @@ fun HomeScreen(
                 modifier = Modifier
                     .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
                     .fillMaxWidth()
-                    .height(92.dp),
+                    .height(92.dp)
+                    .onGloballyPositioned { geo.dock = it.boundsInRoot() },
                 cornerRadius = 34.dp,
             ) {
                 Row(
@@ -200,8 +289,8 @@ fun HomeScreen(
                         val app = c.app ?: return@forEach
                         AppIcon(
                             app = app, repo = vm.apps, style = style, showLabel = false, iconSize = 60.dp,
+                            modifier = Modifier.alpha(if (drag?.cell?.item?.id == c.item.id) 0f else 1f),
                             onClick = { vm.apps.launch(app) },
-                            onLongClick = { menu = MenuTarget.OnApp(app, c) },
                         )
                     }
                 }
@@ -265,16 +354,21 @@ fun HomeScreen(
                         )
                     },
             ) {
-                when (lastPanel) {
-                    CenterPanel.Notifications -> NotificationCenterPanel(
-                        onClose = { panel = CenterPanel.None },
-                        modifier = Modifier.fillMaxSize().padding(12.dp),
-                    )
-                    else -> ControlCenterContent(
-                        onOpenGlassStudio = { panel = CenterPanel.None; onOpenGlassStudio() },
-                        onClose = { panel = CenterPanel.None },
-                        modifier = Modifier.align(Alignment.TopCenter),
-                    )
+                Column(Modifier.fillMaxSize()) {
+                    PanelSwitcher(lastPanel) { next -> lastPanel = next; panel = next }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (lastPanel) {
+                            CenterPanel.Notifications -> NotificationCenterPanel(
+                                onClose = { panel = CenterPanel.None },
+                                modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                            )
+                            else -> ControlCenterContent(
+                                onOpenGlassStudio = { panel = CenterPanel.None; onOpenGlassStudio() },
+                                onClose = { panel = CenterPanel.None },
+                                modifier = Modifier.align(Alignment.TopCenter),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -297,8 +391,72 @@ fun HomeScreen(
                 vm = vm,
                 onDismiss = { menu = null },
                 onGlassStudio = { menu = null; onOpenGlassStudio() },
+                onResize = { resizeCell = it },
+                onOpenFolder = { openFolder = it },
             )
         }
+
+        resizeCell?.let { c -> ResizeDialog(cell = c, vm = vm, onDismiss = { resizeCell = null }) }
+
+        // ---- Drag feedback: highlight of where it will land, then the carried item itself ----
+        drag?.let { d ->
+            val rect = geo.preview(d).rect
+            if (rect != null && d.moved) {
+                val shape = RoundedCornerShape(20.dp)
+                Box(
+                    Modifier
+                        .offset { IntOffset(rect.left.roundToInt(), rect.top.roundToInt()) }
+                        .size(with(density) { rect.width.toDp() }, with(density) { rect.height.toDp() })
+                        .clip(shape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.65f), shape),
+                )
+            }
+            val tl = d.pointer - d.grab
+            Box(
+                Modifier
+                    .offset { IntOffset(tl.x.roundToInt(), tl.y.roundToInt()) }
+                    .size(with(density) { d.size.width.toDp() }, with(density) { d.size.height.toDp() })
+                    .alpha(0.92f),
+                contentAlignment = Alignment.Center,
+            ) {
+                val item = d.cell.item
+                val app = d.cell.app
+                when {
+                    item.type == ItemType.WIDGET -> GlassWidget(
+                        kind = item.widgetKind.orEmpty(), onLongClick = {}, modifier = Modifier.fillMaxSize().padding(4.dp),
+                    )
+                    item.type == ItemType.FOLDER -> FolderTile(d.cell, ui.folders[item.id].orEmpty(), vm, ui.settings.iconStyle) {}
+                    app != null -> AppIcon(
+                        app = app, repo = vm.apps, style = ui.settings.iconStyle,
+                        showLabel = !d.fromDock, iconSize = if (d.fromDock) 60.dp else 56.dp, onClick = {},
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelSwitcher(current: CenterPanel, onSelect: (CenterPanel) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SwitcherChip("Notifications", current == CenterPanel.Notifications, Modifier.weight(1f)) { onSelect(CenterPanel.Notifications) }
+        SwitcherChip("Control Center", current != CenterPanel.Notifications, Modifier.weight(1f)) { onSelect(CenterPanel.Control) }
+    }
+}
+
+@Composable
+private fun SwitcherChip(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    GlassSurface(
+        modifier = modifier.height(40.dp).clickable(role = Role.Tab, onClick = onClick),
+        role = GlassRole.Tile,
+        cornerRadius = 20.dp,
+        tintStrength = if (selected) 0.5f else 0.1f,
+    ) {
+        Text(label, fontSize = 14.sp, color = LocalContentColor.current)
     }
 }
 
@@ -309,9 +467,8 @@ private fun HomePage(
     vm: LauncherViewModel,
     cols: Int,
     rows: Int,
+    hiddenId: Long?,
     onFolder: (HomeCell) -> Unit,
-    onAppMenu: (AppInfo, HomeCell) -> Unit,
-    onWidgetMenu: (HomeCell) -> Unit,
 ) {
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp)) {
@@ -324,14 +481,17 @@ private fun HomePage(
             val spanW = c.item.spanX.coerceAtMost((cols - c.item.cellX).coerceAtLeast(1)).coerceAtLeast(1)
             val spanH = c.item.spanY.coerceAtMost((rows - c.item.cellY).coerceAtLeast(1)).coerceAtLeast(1)
             Box(
-                Modifier.size(cellW * spanW, cellH * spanH).offset { IntOffset(x, y) },
+                Modifier
+                    .size(cellW * spanW, cellH * spanH)
+                    .offset { IntOffset(x, y) }
+                    .alpha(if (c.item.id == hiddenId) 0f else 1f),
                 contentAlignment = Alignment.Center,
             ) {
                 val app = c.app
                 if (c.item.type == ItemType.WIDGET) {
                     GlassWidget(
                         kind = c.item.widgetKind.orEmpty(),
-                        onLongClick = { onWidgetMenu(c) },
+                        onLongClick = {},
                         modifier = Modifier.fillMaxSize().padding(4.dp),
                     )
                 } else if (c.item.type == ItemType.FOLDER) {
@@ -340,7 +500,6 @@ private fun HomePage(
                     AppIcon(
                         app = app, repo = vm.apps, style = ui.settings.iconStyle,
                         onClick = { vm.apps.launch(app) },
-                        onLongClick = { onAppMenu(app, c) },
                     )
                 }
             }
@@ -349,11 +508,11 @@ private fun HomePage(
 }
 
 @Composable
-private fun PageDots(count: Int, current: Int) {
-    if (count <= 1) return
+private fun PageDots(count: Int, current: Int, onAdd: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(count) { i ->
             Box(
@@ -364,5 +523,12 @@ private fun PageDots(count: Int, current: Int) {
                     .background(Color.White.copy(alpha = if (i == current) 0.95f else 0.4f)),
             )
         }
+        // Tap + to add another home page (also in the long-press menu on empty space).
+        Text(
+            "+", color = Color.White.copy(alpha = 0.8f), fontSize = 18.sp,
+            modifier = Modifier
+                .clickable(role = Role.Button, onClickLabel = "Add home page") { onAdd() }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
 }

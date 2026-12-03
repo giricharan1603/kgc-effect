@@ -33,4 +33,10 @@ object GridPlacement {
         }
         return null
     }
+
+    /** True if [rect] lies inside the grid and overlaps none of [occupied] (exclude the item itself). */
+    fun canPlace(occupied: List<CellRect>, rect: CellRect, cols: Int, rows: Int): Boolean =
+        rect.x >= 0 && rect.y >= 0 && rect.w >= 1 && rect.h >= 1 &&
+            rect.x + rect.w <= cols && rect.y + rect.h <= rows &&
+            occupied.none { it.overlaps(rect) }
 }

@@ -38,9 +38,18 @@ import com.kgceffect.widgets.rememberTorch
 import com.kgceffect.widgets.startSafely
 import kotlinx.coroutines.delay
 
-private fun wifiIntent(): Intent =
+// Android's own small popup sheets (Settings panels). They float over whatever is on screen
+// and hold the real switches, so we open these instead of the full Settings app.
+private fun wifiPopup(): Intent = when {
+    Build.VERSION.SDK_INT >= 30 -> Intent(Settings.Panel.ACTION_WIFI)
+    Build.VERSION.SDK_INT >= 29 -> Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
+    else -> Intent(Settings.ACTION_WIFI_SETTINGS)
+}
+
+/** Mobile data and airplane mode both live in the "Internet" popup. */
+private fun internetPopup(fallback: String): Intent =
     if (Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
-    else Intent(Settings.ACTION_WIFI_SETTINGS)
+    else Intent(fallback)
 
 private fun calculatorIntent(): Intent =
     Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)
@@ -79,6 +88,9 @@ fun ControlCenterContent(
         onClose()
     }
 
+    /** Opens an Android popup sheet and leaves this panel where it is. */
+    fun popup(intent: Intent) = startSafely(context, intent)
+
     Column(
         modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -89,7 +101,7 @@ fun ControlCenterContent(
                 Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ControlTile("Wi-Fi", Modifier.weight(1f).fillMaxHeight(), onOff(controls.wifiOn), controls.wifiOn) {
-                            launch(wifiIntent())
+                            popup(wifiPopup())
                         }
                         ControlTile("Bluetooth", Modifier.weight(1f).fillMaxHeight(), onOff(controls.bluetoothOn), controls.bluetoothOn) {
                             launch(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
@@ -97,10 +109,10 @@ fun ControlCenterContent(
                     }
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ControlTile("Mobile data", Modifier.weight(1f).fillMaxHeight(), null, false) {
-                            launch(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                            popup(internetPopup(Settings.ACTION_WIRELESS_SETTINGS))
                         }
                         ControlTile("Airplane", Modifier.weight(1f).fillMaxHeight(), onOff(controls.airplaneOn), controls.airplaneOn) {
-                            launch(Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS))
+                            popup(internetPopup(Settings.ACTION_AIRPLANE_MODE_SETTINGS))
                         }
                     }
                 }

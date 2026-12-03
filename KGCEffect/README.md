@@ -43,9 +43,19 @@ Android launcher with an original, from-scratch Liquid Glass renderer. No third-
 - **Privacy change:** Notification Center needs Android's Notification access, which can technically see every notification. The code copies title/text into memory only to display them: nothing is saved, logged or sent (no INTERNET permission). Onboarding/Play listing must say this honestly. This is the same single permission that powers the Media widget.
 - Because dismissing/reading notifications is sensitive, Google Play reviews NotificationListenerService, SYSTEM_ALERT_WINDOW, WRITE_SETTINGS and the special-use foreground service. Declare each in Play Console with its purpose and record a short demo video.
 
+## Home screen editing
+- **Move:** press and hold an icon, folder or widget until it lifts, drag it, and let go. Drop on an empty cell to move it; drop an icon on the dock to pin it there (up to 5).
+- **Folders:** drop one app on another to make a folder; drop an app on a folder to add it. Tap a folder to open it, tap its name to rename it, long-press an app inside to move it back to the home screen. Long-press and release a folder for "Break up folder".
+- **Pages:** tap + next to the page dots, use "Add page" in the long-press menu on empty space, or hold an item at the right screen edge to flip pages (past the last page it makes a new one). "Delete this empty page" removes a page with nothing on it.
+- **Resize widgets:** long-press (without moving) a widget > "Resize widget". The + / - buttons only enable when the size fits and doesn't overlap another item.
+- Press and release without moving still opens the old long-press menu.
+- Pull-down panels in the launcher now have a Notifications / Control Center switch at the top.
+- Floating panel also has a pull-down strip along the very top edge of other apps (left = Notifications, right = Control Center). It can be turned off in Glass Studio. It takes the top ~18dp of other apps; Android's own shade is still reachable by pulling from lower on the status bar.
+- Wi-Fi, Mobile data and Airplane tiles open Android's small popup sheets instead of full Settings.
+
 ## Known limits of Phase 1 (be aware)
 - **Not compiled or run yet.** This was written without an Android SDK available. Expect a few compile fixes on first sync. Nothing has been tested on a device, and the AGSL shader has never been run on a GPU.
-- **Not built yet:** drag-and-drop / resizing of icons and widgets, creating folders from the UI (folder display and storage exist), third-party widget hosting, local JSON backup and restore, choosing the overlay handle side/position, Play Store submission prep.
+- **Not built yet:** resizing by dragging a corner (use the Resize dialog), drag-out of a folder directly, third-party widget hosting, local JSON backup and restore, choosing the overlay handle side/position, Play Store submission prep.
 - The glass samples the **wallpaper only**, not other UI behind a panel.
 - Glass panels must be moved with `Modifier.offset`, not `graphicsLayer`, or the shader samples the wrong spot (see `HomeScreen` drawer).
 - **System wallpaper:** Android may refuse to let an app read it without extra permissions. The app doesn't request any; it falls back to a wallpaper you pick in Glass Studio (stored privately), then to a built-in one. Check what your device does.

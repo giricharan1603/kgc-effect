@@ -65,6 +65,13 @@ interface LayoutDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<HomeItemEntity>)
 
+    @Query("SELECT * FROM home_items WHERE parentId = :folderId ORDER BY cellX")
+    suspend fun folderChildren(folderId: Long): List<HomeItemEntity>
+
+    /** After deleting an empty page, everything on later pages moves one page left. */
+    @Query("UPDATE home_items SET page = page - 1 WHERE container = 'home' AND page > :page")
+    suspend fun shiftPagesDown(page: Int)
+
     @Query("DELETE FROM home_items WHERE id = :id OR parentId = :id")
     suspend fun deleteWithChildren(id: Long)
 

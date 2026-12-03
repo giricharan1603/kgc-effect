@@ -156,8 +156,13 @@ fun GlassStudioScreen(
                     context.startActivity(OverlayController.permissionIntent(context))
                 }
             }
+            var topZones by remember { mutableStateOf(OverlayController.topZonesEnabled(context)) }
+            ToggleRow("Pull down from the top edge in any app", topZones) { v ->
+                OverlayController.setTopZones(context, v)
+                topZones = v
+            }
             Text(
-                "Adds a small handle on the right edge of the screen. Swipe it inward to open the same panels over any app. Needs Android's \"Display over other apps\" permission: allow it, come back, and switch this on again. A notification stays visible while it runs, and you can turn it off here or from that notification.",
+                "Over other apps: pull down from the very top edge (left half = Notifications, right half = Control Center), or swipe in the small handle on the right edge. Android's own shade stays available by pulling lower on the status bar. Needs Android's \"Display over other apps\" permission: allow it, come back, and switch the first toggle on again. A notification stays visible while it runs, and you can turn it off here or from that notification.",
                 fontSize = 12.sp, color = LocalContentColor.current.copy(alpha = 0.7f),
             )
         }

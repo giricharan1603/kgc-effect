@@ -14,12 +14,25 @@ import androidx.core.content.ContextCompat
 object OverlayController {
     private const val FILE = "overlay_prefs"
     private const val KEY_ENABLED = "enabled"
+    private const val KEY_TOP_ZONES = "top_zones"
 
     private fun prefs(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     fun isEnabled(c: Context): Boolean = prefs(c).getBoolean(KEY_ENABLED, false)
 
     fun canDraw(c: Context): Boolean = Settings.canDrawOverlays(c)
+
+    /**
+     * Pull-down zones along the very top of the screen in other apps: left half opens
+     * Notifications, right half opens Control Center. On by default with the floating panel.
+     */
+    fun topZonesEnabled(c: Context): Boolean = prefs(c).getBoolean(KEY_TOP_ZONES, true)
+
+    fun setTopZones(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean(KEY_TOP_ZONES, on).apply()
+        // Re-deliver to the running service so it adds or removes the strip.
+        if (isEnabled(c) && canDraw(c)) start(c)
+    }
 
     /** Intent for Android's "Display over other apps" screen for this app. */
     fun permissionIntent(c: Context): Intent =

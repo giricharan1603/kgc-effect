@@ -57,7 +57,7 @@ fun AppIcon(
     iconSize: Dp = 56.dp,
     showLabel: Boolean = true,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val px = with(density) { iconSize.roundToPx() }
@@ -73,9 +73,11 @@ fun AppIcon(
                 interactionSource = interaction,
                 indication = null,
                 onClick = onClick,
-                onLongClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onLongClick()
+                onLongClick = onLongClick?.let { lc ->
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        lc()
+                    }
                 },
             )
             .semantics { contentDescription = app.label },

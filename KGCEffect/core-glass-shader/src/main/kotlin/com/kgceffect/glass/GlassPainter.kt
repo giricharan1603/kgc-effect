@@ -58,6 +58,9 @@ internal class GlassPainter {
     private var liquidFor: GlassBackdrop? = null
     private var liquidFailed = false
 
+    private var sheenGradient: LinearGradient? = null
+    private var sheenH = -1f
+
     private var borderGradient: LinearGradient? = null
     private var gradW = -1f
     private var gradH = -1f
@@ -74,19 +77,50 @@ internal class GlassPainter {
             fillPaint.color = withAlpha(s.scrimArgb, s.scrimAlpha)
             c.drawRoundRect(rect, s.radius, s.radius, fillPaint)
         }
+        drawSheen(c, s, 0.7f)
         drawBorder(c, s, 0.55f)
     }
 
     // ------------------------------------------------------------- Overlay
 
-    /** Translucent dark glass for windows over other apps. Pairs with window blur-behind. */
+    /** Translucent glass for windows over other apps. Pairs with window blur-behind. */
     fun drawOverlay(c: Canvas, s: GlassDrawSpec) {
         rect.set(0f, 0f, s.width, s.height)
         fillPaint.shader = null
-        val alpha = (0.50f + s.tintAlpha).coerceAtMost(0.80f)
-        fillPaint.color = withAlpha(0xFF14161B.toInt(), alpha)
+        // Cool slate body: lighter than before so it reads as glass, not as a black card.
+        val alpha = (0.42f + s.tintAlpha * 0.8f).coerceAtMost(0.72f)
+        fillPaint.color = withAlpha(0xFF1E232C.toInt(), alpha)
         c.drawRoundRect(rect, s.radius, s.radius, fillPaint)
-        drawBorder(c, s, 0.9f)
+        drawSheen(c, s, 1.0f)
+        drawBorder(c, s, 1.0f)
+    }
+
+    /**
+     * Soft top-light and bottom-shade over the body. This is what makes a flat translucent
+     * rectangle read as a thick glass slab: bright upper edge fading out, slightly darker base.
+     */
+    private fun drawSheen(c: Canvas, s: GlassDrawSpec, strength: Float) {
+        if (sheenGradient == null || sheenH != s.height) {
+            val top = (255 * 0.20f).toInt()
+            val bottom = (255 * 0.12f).toInt()
+            sheenGradient = LinearGradient(
+                0f, 0f, 0f, s.height,
+                intArrayOf(
+                    (top shl 24) or 0x00FFFFFF,
+                    0x00FFFFFF,
+                    (bottom shl 24),
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            sheenH = s.height
+        }
+        rect.set(0f, 0f, s.width, s.height)
+        fillPaint.shader = sheenGradient
+        fillPaint.alpha = (255 * strength.coerceIn(0f, 1f)).toInt()
+        c.drawRoundRect(rect, s.radius, s.radius, fillPaint)
+        fillPaint.shader = null
+        fillPaint.alpha = 255
     }
 
     // ------------------------------------------------------------- Frosted
@@ -116,6 +150,7 @@ internal class GlassPainter {
             fillPaint.color = withAlpha(s.scrimArgb, s.scrimAlpha)
             c.drawRoundRect(rect, s.radius, s.radius, fillPaint)
         }
+        drawSheen(c, s, 0.8f)
         drawBorder(c, s, 0.75f)
     }
 

@@ -43,6 +43,7 @@ class OverlayService : Service() {
 
     private lateinit var wm: WindowManager
     private var handle: View? = null
+    private var topZone: View? = null
     private var panel: View? = null
     private var owner: OverlayOwner? = null
 
@@ -80,6 +81,7 @@ class OverlayService : Service() {
             return START_NOT_STICKY
         }
         if (handle == null) addHandle()
+        syncTopZone()
         return START_STICKY
     }
 
@@ -87,6 +89,8 @@ class OverlayService : Service() {
         closePanel()
         handle?.let { runCatching { wm.removeView(it) } }
         handle = null
+        topZone?.let { runCatching { wm.removeView(it) } }
+        topZone = null
         super.onDestroy()
     }
 
@@ -123,9 +127,9 @@ class OverlayService : Service() {
 
     private fun addHandle() {
         val d = resources.displayMetrics.density
-        val view = EdgeHandleView(this).apply { onOpen = { openPanel() } }
+        val view = EdgeHandleView(this).apply { onOpen = { openPanel(0) } }
         val lp = WindowManager.LayoutParams(
-            (24 * d).toInt(), (170 * d).toInt(),
+            (44 * d).toInt(), (190 * d).toInt(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT,
@@ -139,10 +143,42 @@ class OverlayService : Service() {
         }
     }
 
+    // ------------------------------------------------------------ Top pull-down strip
+
+    /** Adds or removes the thin strip along the top edge, following the user's setting. */
+    private fun syncTopZone() {
+        val want = OverlayController.topZonesEnabled(this)
+        if (!want) {
+            topZone?.let { runCatching { wm.removeView(it) } }
+            topZone = null
+            return
+        }
+        if (topZone != null) return
+        val d = resources.displayMetrics.density
+        val view = TopZoneView(this).apply {
+            // Left half -> Notifications (tab 1), right half -> Control Center (tab 0).
+            onPullDown = { rightHalf -> openPanel(if (rightHalf) 0 else 1) }
+        }
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, (18 * d).toInt(),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply { gravity = Gravity.TOP }
+        try {
+            wm.addView(view, lp)
+            topZone = view
+        } catch (_: Throwable) {
+            // Not fatal: the edge handle still works.
+        }
+    }
+
     // ------------------------------------------------------------ Panel window
 
     @Suppress("DEPRECATION")
-    private fun openPanel() {
+    private fun openPanel(tab: Int) {
         if (panel != null) return
         val o = OverlayOwner().also { it.start() }
         val frame = PanelFrame(this) { closePanel() }
@@ -150,7 +186,7 @@ class OverlayService : Service() {
         frame.setViewTreeSavedStateRegistryOwner(o)
         frame.setViewTreeViewModelStoreOwner(o)
         frame.addView(
-            ComposeView(this).apply { setContent { OverlayPanel(env) { closePanel() } } },
+            ComposeView(this).apply { setContent { OverlayPanel(env, tab) { closePanel() } } },
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
         val lp = WindowManager.LayoutParams(
@@ -169,6 +205,7 @@ class OverlayService : Service() {
             panel = frame
             owner = o
             handle?.visibility = View.INVISIBLE
+            topZone?.visibility = View.INVISIBLE
         } catch (_: Throwable) {
             o.stop()
         }
@@ -180,6 +217,7 @@ class OverlayService : Service() {
         owner?.stop()
         owner = null
         handle?.visibility = View.VISIBLE
+        topZone?.visibility = View.VISIBLE
     }
 
     private companion object {
@@ -208,6 +246,30 @@ private class PanelFrame(context: Context, private val onBack: () -> Unit) : Fra
 }
 
 /** The small pill on the screen edge. Swipe it inward, or tap it, to open the panel. */
+/**
+ * Invisible strip along the top edge. Pull down on the left half for Notifications, on the
+ * right half for Control Center. Only the top few millimetres are taken from other apps.
+ */
+private class TopZoneView(context: Context) : View(context) {
+    var onPullDown: ((rightHalf: Boolean) -> Unit)? = null
+
+    private val d = resources.displayMetrics.density
+    private var downX = 0f
+    private var downY = 0f
+    private var fired = false
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; fired = false }
+            MotionEvent.ACTION_MOVE -> if (!fired && e.rawY - downY > 26 * d && abs(e.rawX - downX) < 90 * d) {
+                fired = true
+                onPullDown?.invoke(downX > resources.displayMetrics.widthPixels / 2f)
+            }
+        }
+        return true
+    }
+}
+
 private class EdgeHandleView(context: Context) : View(context) {
     var onOpen: (() -> Unit)? = null
 
@@ -224,7 +286,7 @@ private class EdgeHandleView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         val w = 5 * d
         val h = 64 * d
-        val right = width - 3 * d
+        val right = width - 14 * d
         val top = (height - h) / 2f
         canvas.drawRoundRect(right - w, top, right, top + h, w / 2, w / 2, fill)
         canvas.drawRoundRect(right - w, top, right, top + h, w / 2, w / 2, outline)
