@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="NONE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="3c8136ae-b372-459a-985f-335f4a7bb6fc" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/AndroidProjectSystem.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/compiler.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/deploymentTargetSelector.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/gradle.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/gradle.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/migrations.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/runConfigurations.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/app/src/main/kotlin/com/kgceffect/ui/GlassStudioScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/app/src/main/kotlin/com/kgceffect/ui/GlassStudioScreen.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/core-glass-shader/src/main/kotlin/com/kgceffect/glass/GlassPainter.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/core-glass-shader/src/main/kotlin/com/kgceffect/glass/GlassPainter.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/core-storage/src/main/kotlin/com/kgceffect/storage/LauncherSettings.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/core-storage/src/main/kotlin/com/kgceffect/storage/LauncherSettings.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/core-storage/src/main/kotlin/com/kgceffect/storage/LayoutDb.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/core-storage/src/main/kotlin/com/kgceffect/storage/LayoutDb.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/feature-controlcenter/src/main/kotlin/com/kgceffect/controlcenter/ControlCenter.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/feature-controlcenter/src/main/kotlin/com/kgceffect/controlcenter/ControlCenter.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/feature-launcher/src/main/kotlin/com/kgceffect/launcher/GridPlacement.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/feature-launcher/src/main/kotlin/com/kgceffect/launcher/GridPlacement.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/feature-launcher/src/main/kotlin/com/kgceffect/launcher/LauncherViewModel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/feature-launcher/src/main/kotlin/com/kgceffect/launcher/LauncherViewModel.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/feature-launcher/src/main/kotlin/com/kgceffect/launcher/ui/Components.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/feature-launcher/src/main/kotlin/com/kgceffect/launcher/ui/Components.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/feature-launcher/src/main/kotlin/com/kgceffect/launcher/ui/HomeScreen.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/feature-launcher/src/main/kotlin/com/kgceffect/launcher/ui/HomeScreen.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/feature-launcher/src/main/kotlin/com/kgceffect/launcher/ui/Menus.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/feature-launcher/src/main/kotlin/com/kgceffect/launcher/ui/Menus.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/feature-overlay/src/main/kotlin/com/kgceffect/overlay/OverlayController.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/feature-overlay/src/main/kotlin/com/kgceffect/overlay/OverlayController.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/feature-overlay/src/main/kotlin/com/kgceffect/overlay/OverlayPanel.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/feature-overlay/src/main/kotlin/com/kgceffect/overlay/OverlayPanel.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/KGCEffect/feature-overlay/src/main/kotlin/com/kgceffect/overlay/OverlayService.kt" beforeDir="false" afterPath="$PROJECT_DIR$/KGCEffect/feature-overlay/src/main/kotlin/com/kgceffect/overlay/OverlayService.kt" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="ClangdSettings">
+    <option name="formatViaClangd" value="false" />
+  </component>
+  <component name="ExternalProjectsManager">
+    <system id="GRADLE">
+      <state>
+        <projects_view>
+          <tree_state>
+            <expand />
+            <select />
+          </tree_state>
+        </projects_view>
+      </state>
+    </system>
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory"><![CDATA[{
+  "lastFilter": {
+    "state": "OPEN",
+    "assignee": "giricharan1603"
+  }
+}]]></component>
+  <component name="GithubPullRequestsUISettings"><![CDATA[{
+  "selectedUrlAndAccountId": {
+    "url": "https://github.com/giricharan1603/kgc-effect.git",
+    "accountId": "d63186fe-6b54-4345-9690-02d605e5a2a3"
+  }
+}]]></component>
+  <component name="ProjectColorInfo"><![CDATA[{
+  "customColor": "",
+  "associatedIndex": 1
+}]]></component>
+  <component name="ProjectId" id="3Mx1w0Z2eXfSwwAlMum6tILBAD4" />
+  <component name="ProjectViewState">
+    <option name="flattenPackages" value="true" />
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+    <option name="showVisibilityIcons" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.cidr.known.project.marker": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.readMode.enableVisualFormatting": "true",
+    "android.gradle.sync.needed": "true",
+    "cf.first.check.clang-format": "false",
+    "cidr.known.project.marker": "true",
+    "com.google.services.firebase.aqiPopupShown": "true",
+    "dart.analysis.tool.window.visible": "false",
+    "git-widget-placeholder": "ver-2.0",
+    "kotlin-language-version-configured": "true",
+    "settings.editor.selected.configurable": "reference.settingsdialog.project.gradle",
+    "show.migrate.to.gradle.popup": "false"
+  }
+}]]></component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="3c8136ae-b372-459a-985f-335f4a7bb6fc" name="Changes" comment="" />
+      <created>1796277641202</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1796277641202</updated>
+    </task>
+    <servers />
+  </component>
+</project>

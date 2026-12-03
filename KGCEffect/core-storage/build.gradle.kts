@@ -25,6 +25,7 @@ dependencies {
     api(project(":core-glass-shader"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.datastore.preferences)
+    // api (not implementation): LayoutDatabase extends RoomDatabase and is used by other modules.
     api(libs.androidx.room.runtime)
     api(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

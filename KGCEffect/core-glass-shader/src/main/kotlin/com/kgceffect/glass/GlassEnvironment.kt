@@ -30,6 +30,12 @@ class GlassEnvironment(
     val parallaxPx: () -> Float,
     /** Light direction (x right, y down). Phase 2 drives this from tilt sensors. */
     val lightDir: () -> Offset = { DEFAULT_LIGHT },
+    /**
+     * True for the floating panel drawn in its own window over other apps. There is no wallpaper
+     * to sample there, so surfaces draw translucent dark glass and rely on the window's
+     * blur-behind (Android 12+) for the frosted look.
+     */
+    val overlayMode: Boolean = false,
 ) {
     companion object {
         val DEFAULT_LIGHT = Offset(-0.6f, -0.8f)

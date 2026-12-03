@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Brightness slider and rotation lock. A special permission the user grants once in
+         Android settings; without it those two controls just show a prompt. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- Read-only: lets the Wi-Fi tile show whether Wi-Fi is on. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+</manifest>

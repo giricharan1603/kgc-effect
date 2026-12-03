@@ -6,8 +6,11 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- Deliberately NOT declared: INTERNET, accessibility service, notification listener
-         (Phase 1 is fully offline and needs none of them). -->
+    <!-- Deliberately NOT declared: INTERNET, accessibility service.
+         Opt-in features declare their own permissions in their module manifests, merged here:
+           :feature-notifications  notification-access service (Notification Center, media controls)
+           :feature-controlcenter  WRITE_SETTINGS (brightness / rotation), ACCESS_WIFI_STATE
+           :feature-overlay        SYSTEM_ALERT_WINDOW + foreground service (floating panel) -->
 
     <application
         android:name=".KgcApp"

@@ -21,6 +21,7 @@ object Container {
 object ItemType {
     const val APP = "app"
     const val FOLDER = "folder"
+    const val WIDGET = "widget"
 }
 
 /**
@@ -40,6 +41,11 @@ data class HomeItemEntity(
     val userSerial: Long = 0,
     val title: String? = null,
     val parentId: Long? = null,
+    /** Size in grid cells. Apps and folders are 1x1; built-in widgets are larger. */
+    val spanX: Int = 1,
+    val spanY: Int = 1,
+    /** For [ItemType.WIDGET]: which built-in widget (see WidgetKind). */
+    val widgetKind: String? = null,
 )
 
 @Entity(tableName = "hidden_apps", primaryKeys = ["packageName", "className"])
@@ -58,6 +64,13 @@ interface LayoutDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(items: List<HomeItemEntity>)
+
+    @Query("SELECT * FROM home_items WHERE parentId = :folderId ORDER BY cellX")
+    suspend fun folderChildren(folderId: Long): List<HomeItemEntity>
+
+    /** After deleting an empty page, everything on later pages moves one page left. */
+    @Query("UPDATE home_items SET page = page - 1 WHERE container = 'home' AND page > :page")
+    suspend fun shiftPagesDown(page: Int)
 
     @Query("DELETE FROM home_items WHERE id = :id OR parentId = :id")
     suspend fun deleteWithChildren(id: Long)
@@ -87,13 +100,16 @@ interface LayoutDao {
     suspend fun clearHidden()
 }
 
-@Database(entities = [HomeItemEntity::class, HiddenAppEntity::class], version = 1, exportSchema = false)
+@Database(entities = [HomeItemEntity::class, HiddenAppEntity::class], version = 2, exportSchema = false)
 abstract class LayoutDatabase : RoomDatabase() {
     abstract fun dao(): LayoutDao
 
     companion object {
         fun create(context: Context): LayoutDatabase =
             Room.databaseBuilder(context.applicationContext, LayoutDatabase::class.java, "kgc_layout.db")
+                // Pre-release: v1 -> v2 added widget columns. The layout is simply re-seeded.
+                // Replace with a real Migration before shipping to users.
+                .fallbackToDestructiveMigration()
                 .build()
     }
 }
